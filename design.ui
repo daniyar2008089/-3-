@@ -122,7 +122,7 @@ QStatusBar {
         <item>
          <widget class="QPushButton" name="pushButton_switch">
           <property name="text">
-           <string>PushButton</string>
+           <string>Режим:</string>
           </property>
          </widget>
         </item>
