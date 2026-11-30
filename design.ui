@@ -133,21 +133,21 @@ QStatusBar {
         <item>
          <widget class="QLabel" name="label_hall">
           <property name="text">
-           <string>TextLabel</string>
+           <string>Зал:</string>
           </property>
          </widget>
         </item>
         <item>
          <widget class="QLabel" name="label_toilet">
           <property name="text">
-           <string>TextLabel</string>
+           <string>Туалет:</string>
           </property>
          </widget>
         </item>
         <item>
          <widget class="QLabel" name="label_kitchen">
           <property name="text">
-           <string>TextLabel</string>
+           <string>Кухня:</string>
           </property>
          </widget>
         </item>
@@ -193,21 +193,21 @@ QStatusBar {
         <item>
          <widget class="QLabel" name="label_energy_hall">
           <property name="text">
-           <string>TextLabel</string>
+           <string>Потребление в зале:</string>
           </property>
          </widget>
         </item>
         <item>
          <widget class="QLabel" name="label_energy_toilet">
           <property name="text">
-           <string>TextLabel</string>
+           <string>Потребление в туалете:</string>
           </property>
          </widget>
         </item>
         <item>
          <widget class="QLabel" name="label_energy_kitchen">
           <property name="text">
-           <string>TextLabel</string>
+           <string>Потребление на кухне:</string>
           </property>
          </widget>
         </item>
