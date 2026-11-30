@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>823</width>
+    <height>600</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>MainWindow</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">
+QMainWindow, QWidget#centralwidget {
+    background-color: #1a1a2e;
+}
+
+QLabel {
+    color: #ffffff;
+    font-size: 14px;
+    background-color: #16213e;
+    border: 1px solid #0f3460;
+    border-radius: 8px;
+    padding: 8px;
+    qproperty-alignment: AlignCenter;
+}
+
+QLabel#label_energy_hall, QLabel#label_energy_kitchen, QLabel#label_energy_toilet {
+    color: #00ff88;
+    font-weight: bold;
+}
+
+QPushButton {
+    background-color: #0f3460;
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 13px;
+    font-weight: bold;
+    min-height: 25px;
+}
+
+QPushButton:hover {
+    background-color: #1a4a8a;
+}
+
+QPushButton:pressed {
+    background-color: #0a2540;
+}
+
+QPushButton#pushButton_all {
+    background-color: #e94560;
+    font-size: 14px;
+}
+QPushButton#pushButton_all:hover {
+    background-color: #ff6b6b;
+}
+
+QPushButton#pushButton_statistics {
+    background-color: #533483;
+}
+QPushButton#pushButton_statistics:hover {
+    background-color: #7b4fa2;
+}
+
+QTableWidget#tableWidget_collection {
+    background-color: #16213e;
+    color: #ffffff;
+    border: 2px solid #0f3460;
+    border-radius: 8px;
+    gridline-color: #0f3460;
+    font-size: 13px;
+}
+
+QTableWidget#tableWidget_collection::item {
+    padding: 5px;
+}
+
+QTableWidget#tableWidget_collection::item:selected {
+    background-color: #e94560;
+    color: #ffffff;
+}
+
+QHeaderView::section {
+    background-color: #0f3460;
+    color: #ffffff;
+    padding: 8px;
+    border: 1px solid #1a1a2e;
+    font-weight: bold;
+}
+
+QMenuBar {
+    background-color: #16213e;
+    color: #ffffff;
+}
+QMenuBar::item:selected {
+    background-color: #0f3460;
+}
+QStatusBar {
+    background-color: #16213e;
+    color: #aaaaaa;
+}</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QGridLayout" name="gridLayout_2">
+    <item row="0" column="0">
+     <layout class="QVBoxLayout" name="verticalLayout_2">
+      <item>
+       <layout class="QVBoxLayout" name="verticalLayout">
+        <item>
+         <widget class="QPushButton" name="pushButton_all">
+          <property name="text">
+           <string>Включить свет везде</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="pushButton_switch">
+          <property name="text">
+           <string>PushButton</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="horizontalLayout_2">
+        <item>
+         <widget class="QLabel" name="label_hall">
+          <property name="text">
+           <string>TextLabel</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_toilet">
+          <property name="text">
+           <string>TextLabel</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_kitchen">
+          <property name="text">
+           <string>TextLabel</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="horizontalLayout_3">
+        <item>
+         <widget class="QPushButton" name="pushButton_hall">
+          <property name="text">
+           <string>Включить свет в зале</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="pushButton_toilet">
+          <property name="text">
+           <string>Включить свет в туалете</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="pushButton_kitchen">
+          <property name="text">
+           <string>Включить свет на кухне</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="pushButton_statistics">
+          <property name="text">
+           <string>Статистика</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <widget class="QTableWidget" name="tableWidget_collection"/>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="horizontalLayout_4">
+        <item>
+         <widget class="QLabel" name="label_energy_hall">
+          <property name="text">
+           <string>TextLabel</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_energy_toilet">
+          <property name="text">
+           <string>TextLabel</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_energy_kitchen">
+          <property name="text">
+           <string>TextLabel</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QMenuBar" name="menubar">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>823</width>
+     <height>22</height>
+    </rect>
+   </property>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
