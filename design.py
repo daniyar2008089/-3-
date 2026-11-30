@@ -180,7 +180,7 @@ class Ui_MainWindow(object):
         _translate = QtCore.QCoreApplication.translate
         MainWindow.setWindowTitle(_translate("MainWindow", "MainWindow"))
         self.pushButton_all.setText(_translate("MainWindow", "Включить свет везде"))
-        self.pushButton_switch.setText(_translate("MainWindow", "PushButton"))
+        self.pushButton_switch.setText(_translate("MainWindow", "Режим:"))
         self.label_hall.setText(_translate("MainWindow", "Зал:"))
         self.label_toilet.setText(_translate("MainWindow", "Туалет:"))
         self.label_kitchen.setText(_translate("MainWindow", "Кухня:"))
