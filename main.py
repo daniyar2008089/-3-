@@ -18,7 +18,7 @@ SERIAL_BAUD = 9600
 
 SPEED = 60
 U_NOM = 220.0
-LOG_EVERY = 3.0          # не чаще одной записи в БД на комнату за 3 сек
+LOG_EVERY = 3.0
 
 ROOMS = {
     "hall": dict(title="Зал", place="в зале", power=60,
@@ -65,7 +65,6 @@ auto_mode = False
 port = None
 buf = b""
 
-# ---------- связь с Arduino ----------
 def send(cmd):
     if not SIMULATION and port is not None and port.isOpen():
         port.write((cmd + "\n").encode())
@@ -89,7 +88,6 @@ def on_serial():
         line, buf = buf.split(b"\n", 1)
         handle_line(line.decode("utf-8", errors="ignore").strip())
 
-# ---------- логика ----------
 def refresh_room(key):
     r = ROOMS[key]
     status = "Включено" if r["on"] else "Выключено"
@@ -104,7 +102,7 @@ def set_room(key, on, log=True):
         return
     r["on"] = on
     refresh_room(key)
-    send(f"{key};{1 if on else 0}")          # команда на Arduino
+    send(f"{key};{1 if on else 0}")
     if log:
         mid = db.add_measurement(key, round(r["dist"], 1), "on" if on else "off")
         db.add_event(mid, f"{r['title']}: {'Включено' if on else 'Выключено'} вручную")
@@ -196,7 +194,6 @@ btn_all.clicked.connect(toggle_all)
 btn_mode.clicked.connect(toggle_mode)
 btn_stat.clicked.connect(show_statistics)
 
-# ---------- запуск источника данных ----------
 if SIMULATION:
     t_sim = QTimer(); t_sim.timeout.connect(tick_simulation); t_sim.start(3000)
     source = "СИМУЛЯЦИЯ"
