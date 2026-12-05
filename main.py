@@ -6,15 +6,14 @@ from pathlib import Path
 from PySide6.QtCore import QTimer, QIODevice
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtSerialPort import QSerialPort
-from PySide6.QtWidgets import (QApplication, QLabel, QPushButton, QTableWidget,
-                               QTableWidgetItem, QHeaderView)
+from PySide6.QtWidgets import (QApplication, QLabel, QLineEdit, QPushButton,
+                               QTableWidget, QTableWidgetItem, QHeaderView,
+                               QMessageBox)
 import db
 
-
 SIMULATION = False
-SERIAL_PORT = "COM7"
 SERIAL_BAUD = 9600
-
+DEFAULT_PORT = "COM3"
 
 SPEED = 60
 U_NOM = 220.0
@@ -59,14 +58,17 @@ for r in ROOMS.values():
 btn_all = need(QPushButton, "pushButton_all")
 btn_mode = need(QPushButton, "pushButton_switch")
 btn_stat = need(QPushButton, "pushButton_statistics")
+btn_start = need(QPushButton, "pushButton_start")
+line_port = need(QLineEdit, "lineEdit_start")
 table = need(QTableWidget, "tableWidget_collection")
 
 auto_mode = False
+working = False
 port = None
 buf = b""
 
 def send(cmd):
-    if not SIMULATION and port is not None and port.isOpen():
+    if port is not None and port.isOpen():
         port.write((cmd + "\n").encode())
 
 def handle_line(line):
@@ -109,7 +111,6 @@ def set_room(key, on, log=True):
     update_all_button()
 
 def process_room(key, dist):
-    """Обработка показания датчика — одинаковая для симуляции и железа."""
     r = ROOMS[key]
     r["dist"] = dist
 
@@ -129,7 +130,6 @@ def process_room(key, dist):
         db.add_measurement(key, dist, "on" if r["on"] else "off")
 
 def tick_simulation():
-    """Только для SIMULATION = True: придумываем расстояния."""
     for key, r in ROOMS.items():
         r["dist"] = max(5.0, min(400.0, r["dist"] + random.gauss(0, 35)))
         process_room(key, round(r["dist"], 1))
@@ -154,6 +154,56 @@ def toggle_mode():
     for r in ROOMS.values():
         r["btn"].setEnabled(not auto_mode)
     btn_all.setEnabled(not auto_mode)
+
+def toggle_work():
+    """Кнопка Включение работы / Выключение работы."""
+    global working, port
+
+    if working:
+        if port is not None and port.isOpen():
+            port.close()
+            port = None
+        if SIMULATION:
+            t_sim.stop()
+        working = False
+        btn_start.setText("Включение работы")
+        line_port.setEnabled(True)
+        window.statusBar().showMessage("Работа остановлена")
+        return
+
+    if SIMULATION:
+        t_sim.start(3000)
+        working = True
+        btn_start.setText("Выключение работы")
+        line_port.setEnabled(False)
+        window.statusBar().showMessage("Симуляция запущена")
+        return
+
+    name = line_port.text().strip()
+    if not name:
+        QMessageBox.warning(window, "Пустой порт",
+                            "Сначала укажите COM-порт, например COM3.")
+        return
+
+    p = QSerialPort()
+    p.setPortName(name)
+    p.setBaudRate(SERIAL_BAUD)
+    if not p.open(QIODevice.OpenModeFlag.ReadWrite):
+        QMessageBox.critical(window, "Порт не найден",
+                             f"Не удалось открыть порт {name}.\n\n"
+                             "Возможные причины:\n"
+                             "— Arduino не подключена к компьютеру\n"
+                             "— указан неверный номер порта\n"
+                             "— порт занят монитором Arduino IDE, закройте его\n"
+                             "— не установлен драйвер CH340 / CP2102")
+        return
+
+    port = p
+    port.readyRead.connect(on_serial)
+    working = True
+    btn_start.setText("Выключение работы")
+    line_port.setEnabled(False)
+    window.statusBar().showMessage(f"Подключено: {name}")
 
 def tick_energy():
     for r in ROOMS.values():
@@ -193,20 +243,19 @@ for key, r in ROOMS.items():
 btn_all.clicked.connect(toggle_all)
 btn_mode.clicked.connect(toggle_mode)
 btn_stat.clicked.connect(show_statistics)
+btn_start.clicked.connect(toggle_work)
 
+t_sim = QTimer(); t_sim.timeout.connect(tick_simulation)   # стартует по кнопке
+t_energy = QTimer(); t_energy.timeout.connect(tick_energy); t_energy.start(1000)
+
+line_port.setText(DEFAULT_PORT)
+btn_start.setText("Включение работы")
 if SIMULATION:
-    t_sim = QTimer(); t_sim.timeout.connect(tick_simulation); t_sim.start(3000)
+    line_port.setText("СИМУЛЯЦИЯ")
+    line_port.setEnabled(False)
     source = "СИМУЛЯЦИЯ"
 else:
-    port = QSerialPort()
-    port.setPortName(SERIAL_PORT)
-    port.setBaudRate(SERIAL_BAUD)
-    if not port.open(QIODevice.OpenModeFlag.ReadWrite):
-        sys.exit(f"Не удалось открыть {SERIAL_PORT}. Проверь порт и закрой монитор Arduino IDE.")
-    port.readyRead.connect(on_serial)
-    source = f"Arduino {SERIAL_PORT}"
-
-t_energy = QTimer(); t_energy.timeout.connect(tick_energy); t_energy.start(1000)
+    source = "не запущено"
 
 for key in ROOMS:
     refresh_room(key)
