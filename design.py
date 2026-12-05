@@ -12,7 +12,7 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
         MainWindow.setObjectName("MainWindow")
-        MainWindow.resize(823, 600)
+        MainWindow.resize(837, 623)
         MainWindow.setStyleSheet("\n"
 "QMainWindow, QWidget#centralwidget {\n"
 "    background-color: #1a1a2e;\n"
@@ -107,8 +107,17 @@ class Ui_MainWindow(object):
         self.centralwidget = QtWidgets.QWidget(parent=MainWindow)
         self.centralwidget.setObjectName("centralwidget")
         self.gridLayout_2 = QtWidgets.QGridLayout(self.centralwidget)
+        self.gridLayout_2.setContentsMargins(0, 0, 0, 0)
+        self.gridLayout_2.setSpacing(0)
         self.gridLayout_2.setObjectName("gridLayout_2")
+        self.lineEdit_start = QtWidgets.QLineEdit(parent=self.centralwidget)
+        self.lineEdit_start.setObjectName("lineEdit_start")
+        self.gridLayout_2.addWidget(self.lineEdit_start, 1, 0, 1, 1)
+        self.label = QtWidgets.QLabel(parent=self.centralwidget)
+        self.label.setObjectName("label")
+        self.gridLayout_2.addWidget(self.label, 0, 0, 1, 1)
         self.verticalLayout_2 = QtWidgets.QVBoxLayout()
+        self.verticalLayout_2.setContentsMargins(0, 25, -1, -1)
         self.verticalLayout_2.setObjectName("verticalLayout_2")
         self.verticalLayout = QtWidgets.QVBoxLayout()
         self.verticalLayout.setObjectName("verticalLayout")
@@ -163,15 +172,15 @@ class Ui_MainWindow(object):
         self.label_energy_kitchen.setObjectName("label_energy_kitchen")
         self.horizontalLayout_4.addWidget(self.label_energy_kitchen)
         self.verticalLayout_2.addLayout(self.horizontalLayout_4)
-        self.gridLayout_2.addLayout(self.verticalLayout_2, 0, 0, 1, 1)
+        self.gridLayout_2.addLayout(self.verticalLayout_2, 3, 0, 1, 1)
+        self.pushButton_start = QtWidgets.QPushButton(parent=self.centralwidget)
+        self.pushButton_start.setObjectName("pushButton_start")
+        self.gridLayout_2.addWidget(self.pushButton_start, 2, 0, 1, 1)
         MainWindow.setCentralWidget(self.centralwidget)
         self.menubar = QtWidgets.QMenuBar(parent=MainWindow)
-        self.menubar.setGeometry(QtCore.QRect(0, 0, 823, 22))
+        self.menubar.setGeometry(QtCore.QRect(0, 0, 837, 22))
         self.menubar.setObjectName("menubar")
         MainWindow.setMenuBar(self.menubar)
-        self.statusbar = QtWidgets.QStatusBar(parent=MainWindow)
-        self.statusbar.setObjectName("statusbar")
-        MainWindow.setStatusBar(self.statusbar)
 
         self.retranslateUi(MainWindow)
         QtCore.QMetaObject.connectSlotsByName(MainWindow)
@@ -179,6 +188,7 @@ class Ui_MainWindow(object):
     def retranslateUi(self, MainWindow):
         _translate = QtCore.QCoreApplication.translate
         MainWindow.setWindowTitle(_translate("MainWindow", "MainWindow"))
+        self.label.setText(_translate("MainWindow", "Укажите свой COM порт:"))
         self.pushButton_all.setText(_translate("MainWindow", "Включить свет везде"))
         self.pushButton_switch.setText(_translate("MainWindow", "Режим:"))
         self.label_hall.setText(_translate("MainWindow", "Зал:"))
@@ -191,3 +201,4 @@ class Ui_MainWindow(object):
         self.label_energy_hall.setText(_translate("MainWindow", "Потребление в зале:"))
         self.label_energy_toilet.setText(_translate("MainWindow", "Потребление в туалете:"))
         self.label_energy_kitchen.setText(_translate("MainWindow", "Потребление на кухне:"))
+        self.pushButton_start.setText(_translate("MainWindow", "Включение работы"))
