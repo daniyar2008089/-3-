@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QApplication, QLabel, QPushButton, QTableWidget,
 import db
 
 BASE = Path(__file__).parent
-SPEED = 60          # 1 сек программы = 1 мин работы лампы
+SPEED = 60
 U_NOM = 220.0
 
 ROOMS = {
