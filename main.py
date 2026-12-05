@@ -9,16 +9,17 @@ from PySide6.QtWidgets import (QApplication, QLabel, QPushButton, QTableWidget,
 import db
 
 BASE = Path(__file__).parent
-SPEED = 60          # 1 сек программы = 1 мин работы лампы (чтобы цифры росли на глазах)
+SPEED = 60          # 1 сек программы = 1 мин работы лампы
+U_NOM = 220.0
 
 ROOMS = {
-    "hall": dict(title="Зал", place="в зале", power=60,
+    "hall": dict(title="Зал", place="в зале", power=60, base=350,
                  label="label_hall", energy="label_energy_hall", button="pushButton_hall",
                  on_text="Выключить свет в зале", off_text="Включить свет в зале"),
-    "toilet": dict(title="Туалет", place="в туалете", power=25,
+    "toilet": dict(title="Туалет", place="в туалете", power=25, base=170,
                    label="label_toilet", energy="label_energy_toilet", button="pushButton_toilet",
                    on_text="Выключить свет в туалете", off_text="Включить свет в туалете"),
-    "kitchen": dict(title="Кухня", place="на кухне", power=90,
+    "kitchen": dict(title="Кухня", place="на кухне", power=90, base=720,
                     label="label_kitchen", energy="label_energy_kitchen", button="pushButton_kitchen",
                     on_text="Выключить свет на кухне", off_text="Включить свет на кухне"),
 }
@@ -44,6 +45,8 @@ for r in ROOMS.values():
     r["btn"] = need(QPushButton, r["button"])
     r["on"] = False
     r["wh"] = 0.0
+    r["lux"] = float(r["base"])
+    r["angle"] = 90
 
 btn_all = need(QPushButton, "pushButton_all")
 btn_mode = need(QPushButton, "pushButton_switch")
@@ -57,14 +60,11 @@ def state_of(lux):
 
 def refresh_room(key):
     r = ROOMS[key]
-    if r["on"]:
-        r["lbl"].setText(f"{r['title']}: Включено")
-        r["lbl"].setStyleSheet("color:#22c55e; font-weight:bold;")
-        r["btn"].setText(r["on_text"])
-    else:
-        r["lbl"].setText(f"{r['title']}: Выключено")
-        r["lbl"].setStyleSheet("color:#ef4444; font-weight:bold;")
-        r["btn"].setText(r["off_text"])
+    status = "Включено" if r["on"] else "Выключено"
+    color = "#22c55e" if r["on"] else "#ef4444"
+    r["lbl"].setText(f"{r['title']}: {status}")
+    r["lbl"].setStyleSheet(f"color:{color}; font-weight:bold;")
+    r["btn"].setText(r["on_text"] if r["on"] else r["off_text"])
 
 def set_room(key, on, log=True):
     r = ROOMS[key]
@@ -73,9 +73,10 @@ def set_room(key, on, log=True):
     r["on"] = on
     refresh_room(key)
     if log:
-        lux = round(random.uniform(320, 900) if on else random.uniform(0, 110), 1)
-        mid = db.add_measurement(lux, random.randint(0, 180), state_of(lux))
-        db.add_event(mid, f"{r['title']}: {'Включено' if on else 'Выключено'}")
+        lux = round(r["lux"], 1)
+        mid = db.add_measurement(key, lux, r["angle"], state_of(lux))
+        db.add_event(mid, f"{r['title']}: {'Включено' if on else 'Выключено'} "
+                          f"(датчик {lux:.0f} лк)")
     update_all_button()
 
 def toggle_room(key):
@@ -99,48 +100,56 @@ def toggle_mode():
         r["btn"].setEnabled(not auto_mode)
     btn_all.setEnabled(not auto_mode)
     window.statusBar().showMessage(
-        "Автономный режим — светом управляет датчик" if auto_mode else "Ручной режим")
+        "Автономный режим — каждая комната слушает свой датчик" if auto_mode else "Ручной режим")
+
+def tick_sensors():
+    for key, r in ROOMS.items():
+        r["lux"] += (r["base"] - r["lux"]) * 0.2 + random.gauss(0, 90)
+        r["lux"] = max(0.0, min(1200.0, r["lux"]))
+        r["angle"] = random.randint(0, 180)
+
+        lux = round(r["lux"], 1)
+        st = state_of(lux)
+        mid = db.add_measurement(key, lux, r["angle"], st)
+
+        if auto_mode:
+            if st == "low" and not r["on"]:
+                db.add_event(mid, f"{r['title']}: датчик {lux:.0f} лк < {LOW} — свет включён")
+                set_room(key, True, log=False)
+            elif st == "high" and r["on"]:
+                db.add_event(mid, f"{r['title']}: датчик {lux:.0f} лк > {HIGH} — свет выключен")
+                set_room(key, False, log=False)
 
 def tick_energy():
     for r in ROOMS.values():
+        volts = random.uniform(218, 235)
         if r["on"]:
-            watts = r["power"] * random.uniform(0.92, 1.08)
-            volts = random.uniform(218, 235)
+            watts = r["power"] * (volts / U_NOM) ** 2
             r["wh"] += watts * SPEED / 3600
             r["nrg"].setText(f"Потребление {r['place']}: {r['wh']:.1f} Вт·ч | "
                              f"{watts:.0f} Вт | {volts:.0f} В")
         else:
             r["nrg"].setText(f"Потребление {r['place']}: {r['wh']:.1f} Вт·ч | выключено")
 
-def tick_auto():
-    if not auto_mode:
-        return
-    lux = round(random.uniform(0, 1000), 1)
-    st = state_of(lux)
-    mid = db.add_measurement(lux, random.randint(0, 180), st)
-    window.statusBar().showMessage(f"Датчик: {lux} лк — {st}")
-    if st == "low":
-        db.add_event(mid, f"Датчик: {lux} лк ниже порога {LOW} — свет включён")
-        for k in ROOMS:
-            set_room(k, True, log=False)
-    elif st == "high":
-        db.add_event(mid, f"Датчик: {lux} лк выше порога {HIGH} — свет выключен")
-        for k in ROOMS:
-            set_room(k, False, log=False)
-
 def show_statistics():
     rows = db.last_records(50)
     table.clear()
-    table.setColumnCount(6)
+    table.setColumnCount(7)
     table.setHorizontalHeaderLabels(
-        ["ID", "Время", "Освещённость, лк", "Угол, °", "Состояние", "Событие"])
+        ["ID", "Время", "Комната", "Освещённость, лк", "Угол, °", "Состояние", "Событие"])
     table.setRowCount(len(rows))
+    keys = ("id", "created_at", "room", "light_level", "angle", "state", "message")
     for i, row in enumerate(rows):
-        for j, key in enumerate(("id", "created_at", "light_level", "angle", "state", "message")):
-            table.setItem(i, j, QTableWidgetItem(str(row[key])))
+        for j, k in enumerate(keys):
+            val = row[k]
+            if k == "room":
+                val = ROOMS[val]["title"] if val in ROOMS else val
+            table.setItem(i, j, QTableWidgetItem(str(val)))
     table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     total = sum(r["wh"] for r in ROOMS.values())
-    window.statusBar().showMessage(f"Записей: {len(rows)} | Всего израсходовано: {total:.1f} Вт·ч")
+    window.statusBar().showMessage(
+        f"Записей: {len(rows)} | Всего: {total:.1f} Вт·ч = {total / 1000:.3f} кВт·ч")
+    btn_stat.setText("Обновить статистику")
 
 for key, r in ROOMS.items():
     r["btn"].clicked.connect(lambda checked=False, k=key: toggle_room(k))
@@ -148,15 +157,20 @@ btn_all.clicked.connect(toggle_all)
 btn_mode.clicked.connect(toggle_mode)
 btn_stat.clicked.connect(show_statistics)
 
+t_sensors = QTimer(); t_sensors.timeout.connect(tick_sensors); t_sensors.start(3000)
 t_energy = QTimer(); t_energy.timeout.connect(tick_energy); t_energy.start(1000)
-t_auto = QTimer(); t_auto.timeout.connect(tick_auto); t_auto.start(3000)
 
 for key in ROOMS:
     refresh_room(key)
 update_all_button()
 btn_mode.setText("Режим: Ручной")
+btn_stat.setText("Статистика")
+
+table.clear()
+table.setRowCount(0)
+table.setColumnCount(0)
+
 tick_energy()
-show_statistics()
 
 window.show()
 sys.exit(app.exec())
