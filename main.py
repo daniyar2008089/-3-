@@ -1,31 +1,39 @@
 import random
 import sys
+import time
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, QIODevice
 from PySide6.QtUiTools import QUiLoader
+from PySide6.QtSerialPort import QSerialPort
 from PySide6.QtWidgets import (QApplication, QLabel, QPushButton, QTableWidget,
                                QTableWidgetItem, QHeaderView)
 import db
 
-BASE = Path(__file__).parent
+
+SIMULATION = False
+SERIAL_PORT = "COM7"
+SERIAL_BAUD = 9600
+
+
 SPEED = 60
 U_NOM = 220.0
+LOG_EVERY = 3.0          # не чаще одной записи в БД на комнату за 3 сек
 
 ROOMS = {
-    "hall": dict(title="Зал", place="в зале", power=60, base=350,
+    "hall": dict(title="Зал", place="в зале", power=60,
                  label="label_hall", energy="label_energy_hall", button="pushButton_hall",
                  on_text="Выключить свет в зале", off_text="Включить свет в зале"),
-    "toilet": dict(title="Туалет", place="в туалете", power=25, base=170,
+    "toilet": dict(title="Туалет", place="в туалете", power=25,
                    label="label_toilet", energy="label_energy_toilet", button="pushButton_toilet",
                    on_text="Выключить свет в туалете", off_text="Включить свет в туалете"),
-    "kitchen": dict(title="Кухня", place="на кухне", power=90, base=720,
+    "kitchen": dict(title="Кухня", place="на кухне", power=90,
                     label="label_kitchen", energy="label_energy_kitchen", button="pushButton_kitchen",
                     on_text="Выключить свет на кухне", off_text="Включить свет на кухне"),
 }
 
 app = QApplication(sys.argv)
-window = QUiLoader().load(str(BASE / "design.ui"))
+window = QUiLoader().load(str(Path(__file__).parent / "design.ui"))
 if window is None:
     sys.exit("Не удалось загрузить design.ui")
 
@@ -45,8 +53,8 @@ for r in ROOMS.values():
     r["btn"] = need(QPushButton, r["button"])
     r["on"] = False
     r["wh"] = 0.0
-    r["lux"] = float(r["base"])
-    r["angle"] = 90
+    r["dist"] = random.uniform(60, 300)
+    r["last_log"] = 0.0
 
 btn_all = need(QPushButton, "pushButton_all")
 btn_mode = need(QPushButton, "pushButton_switch")
@@ -54,10 +62,34 @@ btn_stat = need(QPushButton, "pushButton_statistics")
 table = need(QTableWidget, "tableWidget_collection")
 
 auto_mode = False
+port = None
+buf = b""
 
-def state_of(lux):
-    return "low" if lux < LOW else "high" if lux > HIGH else "normal"
+# ---------- связь с Arduino ----------
+def send(cmd):
+    if not SIMULATION and port is not None and port.isOpen():
+        port.write((cmd + "\n").encode())
 
+def handle_line(line):
+    parts = line.split(";")
+    if len(parts) == 2 and parts[0] == "btn" and parts[1] == "mode":
+        toggle_mode()
+        return
+    if len(parts) == 2 and parts[0] in ROOMS:
+        try:
+            dist = float(parts[1])
+        except ValueError:
+            return
+        process_room(parts[0], dist)
+
+def on_serial():
+    global buf
+    buf += bytes(port.readAll())
+    while b"\n" in buf:
+        line, buf = buf.split(b"\n", 1)
+        handle_line(line.decode("utf-8", errors="ignore").strip())
+
+# ---------- логика ----------
 def refresh_room(key):
     r = ROOMS[key]
     status = "Включено" if r["on"] else "Выключено"
@@ -72,12 +104,37 @@ def set_room(key, on, log=True):
         return
     r["on"] = on
     refresh_room(key)
+    send(f"{key};{1 if on else 0}")          # команда на Arduino
     if log:
-        lux = round(r["lux"], 1)
-        mid = db.add_measurement(key, lux, r["angle"], state_of(lux))
-        db.add_event(mid, f"{r['title']}: {'Включено' if on else 'Выключено'} "
-                          f"(датчик {lux:.0f} лк)")
+        mid = db.add_measurement(key, round(r["dist"], 1), "on" if on else "off")
+        db.add_event(mid, f"{r['title']}: {'Включено' if on else 'Выключено'} вручную")
     update_all_button()
+
+def process_room(key, dist):
+    """Обработка показания датчика — одинаковая для симуляции и железа."""
+    r = ROOMS[key]
+    r["dist"] = dist
+
+    if auto_mode:
+        target = True if dist < LOW else False if dist > HIGH else r["on"]
+        if target != r["on"]:
+            set_room(key, target, log=False)
+            mid = db.add_measurement(key, dist, "on" if target else "off")
+            db.add_event(mid, f"{r['title']}: объект {dist:.0f} см — "
+                              f"свет {'включён' if target else 'выключен'}")
+            r["last_log"] = time.monotonic()
+            return
+
+    now = time.monotonic()
+    if now - r["last_log"] >= LOG_EVERY:
+        r["last_log"] = now
+        db.add_measurement(key, dist, "on" if r["on"] else "off")
+
+def tick_simulation():
+    """Только для SIMULATION = True: придумываем расстояния."""
+    for key, r in ROOMS.items():
+        r["dist"] = max(5.0, min(400.0, r["dist"] + random.gauss(0, 35)))
+        process_room(key, round(r["dist"], 1))
 
 def toggle_room(key):
     set_room(key, not ROOMS[key]["on"])
@@ -99,26 +156,6 @@ def toggle_mode():
     for r in ROOMS.values():
         r["btn"].setEnabled(not auto_mode)
     btn_all.setEnabled(not auto_mode)
-    window.statusBar().showMessage(
-        "Автономный режим — каждая комната слушает свой датчик" if auto_mode else "Ручной режим")
-
-def tick_sensors():
-    for key, r in ROOMS.items():
-        r["lux"] += (r["base"] - r["lux"]) * 0.2 + random.gauss(0, 90)
-        r["lux"] = max(0.0, min(1200.0, r["lux"]))
-        r["angle"] = random.randint(0, 180)
-
-        lux = round(r["lux"], 1)
-        st = state_of(lux)
-        mid = db.add_measurement(key, lux, r["angle"], st)
-
-        if auto_mode:
-            if st == "low" and not r["on"]:
-                db.add_event(mid, f"{r['title']}: датчик {lux:.0f} лк < {LOW} — свет включён")
-                set_room(key, True, log=False)
-            elif st == "high" and r["on"]:
-                db.add_event(mid, f"{r['title']}: датчик {lux:.0f} лк > {HIGH} — свет выключен")
-                set_room(key, False, log=False)
 
 def tick_energy():
     for r in ROOMS.values():
@@ -134,16 +171,18 @@ def tick_energy():
 def show_statistics():
     rows = db.last_records(50)
     table.clear()
-    table.setColumnCount(7)
+    table.setColumnCount(6)
     table.setHorizontalHeaderLabels(
-        ["ID", "Время", "Комната", "Освещённость, лк", "Угол, °", "Состояние", "Событие"])
+        ["ID", "Время", "Комната", "Расстояние, см", "Состояние", "Событие"])
     table.setRowCount(len(rows))
-    keys = ("id", "created_at", "room", "light_level", "angle", "state", "message")
+    keys = ("id", "created_at", "room", "distance", "state", "message")
     for i, row in enumerate(rows):
         for j, k in enumerate(keys):
             val = row[k]
             if k == "room":
                 val = ROOMS[val]["title"] if val in ROOMS else val
+            elif k == "state":
+                val = "Включён" if val == "on" else "Выключен"
             table.setItem(i, j, QTableWidgetItem(str(val)))
     table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     total = sum(r["wh"] for r in ROOMS.values())
@@ -157,7 +196,19 @@ btn_all.clicked.connect(toggle_all)
 btn_mode.clicked.connect(toggle_mode)
 btn_stat.clicked.connect(show_statistics)
 
-t_sensors = QTimer(); t_sensors.timeout.connect(tick_sensors); t_sensors.start(3000)
+# ---------- запуск источника данных ----------
+if SIMULATION:
+    t_sim = QTimer(); t_sim.timeout.connect(tick_simulation); t_sim.start(3000)
+    source = "СИМУЛЯЦИЯ"
+else:
+    port = QSerialPort()
+    port.setPortName(SERIAL_PORT)
+    port.setBaudRate(SERIAL_BAUD)
+    if not port.open(QIODevice.OpenModeFlag.ReadWrite):
+        sys.exit(f"Не удалось открыть {SERIAL_PORT}. Проверь порт и закрой монитор Arduino IDE.")
+    port.readyRead.connect(on_serial)
+    source = f"Arduino {SERIAL_PORT}"
+
 t_energy = QTimer(); t_energy.timeout.connect(tick_energy); t_energy.start(1000)
 
 for key in ROOMS:
@@ -165,12 +216,9 @@ for key in ROOMS:
 update_all_button()
 btn_mode.setText("Режим: Ручной")
 btn_stat.setText("Статистика")
-
-table.clear()
-table.setRowCount(0)
-table.setColumnCount(0)
-
+table.clear(); table.setRowCount(0); table.setColumnCount(0)
 tick_energy()
 
+window.setWindowTitle(f"Умный свет — {source}")
 window.show()
 sys.exit(app.exec())
