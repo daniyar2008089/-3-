@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS measurements (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    room        TEXT NOT NULL DEFAULT 'archive',
     light_level REAL NOT NULL,
     angle       REAL NOT NULL,
     state       TEXT NOT NULL CHECK (state IN ('low','normal','high'))
@@ -33,20 +34,23 @@ def connect():
     return conn
 
 def init_db():
-    """Файл есть -> ничего не трогает, данные копятся. Файла нет -> создаёт app.db."""
     with closing(connect()) as conn:
         conn.executescript(SCHEMA)
+        # миграция: если база старая и поля room нет — добавляем, данные целы
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(measurements)")]
+        if "room" not in cols:
+            conn.execute("ALTER TABLE measurements ADD COLUMN room TEXT NOT NULL DEFAULT 'archive'")
         conn.commit()
 
 def get_settings():
     with closing(connect()) as conn:
         return dict(conn.execute("SELECT * FROM settings WHERE id = 1").fetchone())
 
-def add_measurement(light_level, angle, state):
+def add_measurement(room, light_level, angle, state):
     with closing(connect()) as conn:
         cur = conn.execute(
-            "INSERT INTO measurements (light_level, angle, state) VALUES (?, ?, ?)",
-            (light_level, angle, state))
+            "INSERT INTO measurements (room, light_level, angle, state) VALUES (?, ?, ?, ?)",
+            (room, light_level, angle, state))
         conn.commit()
         return cur.lastrowid
 
@@ -60,7 +64,7 @@ def add_event(measurements_id, message):
 def last_records(limit=50):
     with closing(connect()) as conn:
         rows = conn.execute("""
-            SELECT m.id, m.created_at, m.light_level, m.angle, m.state,
+            SELECT m.id, m.created_at, m.room, m.light_level, m.angle, m.state,
                    COALESCE(e.message, '') AS message
             FROM measurements m
             LEFT JOIN events e ON e.measurements_id = m.id
